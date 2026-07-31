@@ -10,8 +10,10 @@ Playboard_31*
 # Test files
 tests/
 
-# Temperary files
+# Temporary files
 tmp/
+_tmp_*
+_tmp_*.py
 
 # Documents
 docs/tests/
@@ -19,8 +21,9 @@ docs/grok/
 docs/info/
 docs/screenshots/
 
-# Grok
+# Grok (both spellings)
 Grok_Interaction_*
+Gork_Interaction_*
 
 # Logfiles
 Phase0_*
