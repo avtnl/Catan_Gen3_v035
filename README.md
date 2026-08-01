@@ -18,6 +18,7 @@ Python/Pygame implementation of a **Catan-style board game**, developed as an ed
 - Pulsing highlights, animations, and confirmation system
 - Events feed
 - Debug support
+- Board Settings: random playboard generation, load/edit playboards, CIBI balance metrics
 - Code split into core/ (rules/AI) and gui/ (Pygame UI)
 
 ## Initial Placement Phase Features
