@@ -8,6 +8,8 @@ Python/Pygame implementation of a **Catan-style board game**, developed as an ed
 
 > Not affiliated with official Catan products.
 
+**[📄 Project Status, Acknowledgements, and Technical Overview (PDF)](docs/Overview_v6.pdf)**
+
 **Gen3 v035** is a modular rewrite/evolution of earlier Gen3 builds. Gameplay is split into:
 
 1. **Initial Placement** — human guidance + several AI placement algorithms
