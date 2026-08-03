@@ -11,6 +11,11 @@ Key components:
     - Enumerations for resources.
     - Utility functions for calculations like intersection probability.
 
+User-facing guide for flags (LOAD_GAME, CHECK_MODE, HP_ID, reserved constants, …)
+and player seat / initial_placement_algorithm setup:
+
+    See MANUAL.md in the project root.
+
 Dependencies:
     - os: For file path handling.
     - typing: For type hints.
@@ -67,12 +72,17 @@ SAVED_PLAYBOARD: str = "PlayBoard 08_Apr_2026_13_33_06.txt"
 """File name for saved playboard."""
 
 LOAD_GAME: bool = False
-#LOAD_GAME: bool = True
-"""Whether to load a full saved game instead of starting from a fresh/current board state."""
+"""Cold boot only (main.py): if True, load SAVED_GAME and skip Initial Placement.
 
-#SAVED_GAME: str = "Saved_Game_23_Apr_2025_09_54_16_R9T1.txt"
-SAVED_GAME: str = "Saved_Game_21_Jun_2026_18_20_16_R1T1.txt"
-"""File name for a full saved game created by Game.save_game()."""
+New Game / Settings end-session always start a fresh game and ignore this flag.
+On missing/invalid file the app falls back to Initial Placement with a warning.
+"""
+
+#SAVED_GAME: str = "Saved_Game__31_Jul_2026_23_23_09_EndRound5.txt"
+"""File name (or path) for a full saved game created by Game.save_game().
+
+Resolved relative to the process cwd, then the project root (main.py directory).
+"""
 
 MG: bool = True
 """Flag for multiple game logging."""
@@ -80,11 +90,12 @@ MG: bool = True
 # MEM_TWP removed: HP TwP rejection bag always persists (former MEM_TWP=True).
 # See TurnDetails.clear_turn_details — does not reset list_of_TwP_rejected_by_HP.
 
-DEBUG_MODE: bool = True
-"""When False (default): normal play UI — hide opponent RCard breakdowns,
+CHECK_MODE: bool = True
+"""When False: normal play UI — hide opponent RCard breakdowns,
 AI-hand leaks in TwP counter, Execution Debug panel, DBG/steal-detail Events,
 opponent unplayed DCard triplets, and opponent DCard buy types in Events.
-Human always sees full own DCard triplets. When True: full dig-in UI."""
+Human always sees full own DCard triplets. When True: full dig-in / Check-Mode UI.
+(Overview term: Check-Mode; former constant name was DEBUG_MODE.)"""
 
 
 # Expected-Hand (EH) data (algorithm_id=5)

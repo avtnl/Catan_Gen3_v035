@@ -189,7 +189,7 @@ class GUI:
         if "removed robber from tile ?" in text:
             return
 
-        # DEBUG_MODE=False: drop DBG; anonymize steal + opponent DCard buys.
+        # CHECK_MODE=False: drop DBG; anonymize steal + opponent DCard buys.
         try:
             from core.debug_mode import filter_event_feed_message
 
@@ -243,7 +243,7 @@ class GUI:
         adding startup/circular-import fragility.
 
         G1: suppressed until first PLAY (``events_debug_revealed``).
-        DEBUG_MODE=False: dig-in panel fully hidden for normal play.
+        CHECK_MODE=False: dig-in panel fully hidden for normal play.
         """
         try:
             from core.debug_mode import should_show_execution_debug
@@ -2002,7 +2002,7 @@ class GUI:
         # production and a steal read as two separate lines: RP, then Steal.
         return rp_rows + merged
 
-    # Marker for '?' Steal rows when DEBUG_MODE hides AI↔AI resource vectors.
+    # Marker for '?' Steal rows when CHECK_MODE hides AI↔AI resource vectors.
     TURN_DETAIL_STEAL_HIDDEN = "__steal_not_revealing__"
 
     def _apply_steal_privacy_to_detail_rows(
@@ -2010,7 +2010,7 @@ class GUI:
     ) -> List[Any]:
         """Keep Steal rows but hide vectors when human was not a party.
 
-        DEBUG_MODE True → unchanged full vectors.
+        CHECK_MODE True → unchanged full vectors.
         Human thief or victim → full vectors.
         AI↔AI only → label Steal with TURN_DETAIL_STEAL_HIDDEN (UI text).
         """
@@ -2385,7 +2385,7 @@ class GUI:
     def _append_missing_steal_detail_row(self, player: Player, rows: List[Tuple[str, List[int]]]) -> List[Tuple[str, List[int]]]:
         """Ensure the '?' popup has a separate Steal row after robber steal.
 
-        Privacy (DEBUG_MODE=False, AI↔AI): still adds/keeps a Steal row; resource
+        Privacy (CHECK_MODE=False, AI↔AI): still adds/keeps a Steal row; resource
         vectors are replaced later by ``_apply_steal_privacy_to_detail_rows``.
         """
         try:
@@ -2913,7 +2913,7 @@ class GUI:
         except Exception:
             dcard_triplets = []
 
-        # Human: always full x/y/z. Opponents: full only in DEBUG_MODE; else played only.
+        # Human: always full x/y/z. Opponents: full only in CHECK_MODE; else played only.
         full_triplets = True
         try:
             from core.debug_mode import should_show_full_dcard_triplets
@@ -3000,7 +3000,7 @@ class GUI:
             WIN.blit(text, text_rect)
        
         # Resource cards (Wheat, Ore, Wood, Brick, Sheep).
-        # DEBUG_MODE=False: only human seat shows per-type breakdown (RC total still shown above).
+        # CHECK_MODE=False: only human seat shows per-type breakdown (RC total still shown above).
         show_breakdown = True
         try:
             from core.debug_mode import should_show_opponent_rcard_breakdown

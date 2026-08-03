@@ -417,9 +417,9 @@ class Game:
         self.current_strategic_needs = []
         self.current_actionable_choices = []
         # Canonical immediate action for the active turn.  Execution Debug and
-        # AI Continue both use this exact object so the displayed BEST NOW target
+        # AI Continue both use this exact object so the displayed Best-Action target
         # cannot drift away from the mutation target.
-        self.current_best_now_action = None
+        self.current_best_action = None
         self.last_execution_scan_report = None
         self.last_rescan_reason = ""
         self.last_execution_result = None
@@ -1795,17 +1795,17 @@ class Game:
             ]
             self.last_execution_scan_report = dict(getattr(manager, "last_report", {}) or {})
 
-            # Freeze the exact BEST NOW action immediately after the scanner refresh.
+            # Freeze the exact Best-Action action immediately after the scanner refresh.
             # The panel displays this object and AI Continue executes this object.
             # Do not select a different candidate later at click time.
             try:
-                self.current_best_now_action = self._compute_current_best_executable_action()
+                self.current_best_action = self._compute_current_best_executable_action()
                 if isinstance(self.last_execution_scan_report, dict):
-                    self.last_execution_scan_report["canonical_best_now_action"] = dict(self.current_best_now_action or {})
+                    self.last_execution_scan_report["canonical_best_action"] = dict(self.current_best_action or {})
             except Exception as exc:
-                self.current_best_now_action = None
+                self.current_best_action = None
                 if isinstance(self.last_execution_scan_report, dict):
-                    self.last_execution_scan_report["canonical_best_now_error"] = str(exc)
+                    self.last_execution_scan_report["canonical_best_action_error"] = str(exc)
 
             # Stage A: keep/ditch hand-risk profile for discard + Execution Debug
             try:
@@ -2283,7 +2283,7 @@ class Game:
                 priority = apply_endgame_action_priority(priority, s6_meta or {})
             except Exception:
                 s6_meta = None
-            # S-LR-C: race / dense-pack turn focus elevates BN family
+            # S-LR-C: race / dense-pack turn focus elevates BA family
             try:
                 from core.ai_lr_project import apply_slr_c_action_priority, pick_turn_focus
 
@@ -2891,9 +2891,9 @@ class Game:
 
         This is the canonical same-turn continuation step.  Any successful
         Execution mutation (TwB, buy/build, robber/steal resolution, and later
-        development-card play) makes the old scanner rows and BEST NOW object
+        development-card play) makes the old scanner rows and Best-Action object
         stale.  Slice D normalizes the state, refreshes strategy context,
-        refreshes viable-action scanner output, recomputes BEST NOW, and then
+        refreshes viable-action scanner output, recomputes Best-Action, and then
         leaves the turn on the same player.  It never calls advance_turn().
         """
         reason_text = str(reason or "after_action")
@@ -3000,7 +3000,7 @@ class Game:
             strategy_ok = False
             strategy_error = str(exc)
 
-        # Final scan after strategy (BEST NOW / plan consumers)
+        # Final scan after strategy (Best-Action / plan consumers)
         try:
             scan = self.refresh_viable_actions(reason_text)
             scan_ok = True
@@ -3014,11 +3014,11 @@ class Game:
         except Exception:
             viable_actions = []
 
-        best_now = None
+        best_action = None
         try:
-            best_now = self.get_current_best_executable_action()
+            best_action = self.get_current_best_executable_action()
         except Exception:
-            best_now = None
+            best_action = None
 
         is_human = False
         try:
@@ -3073,7 +3073,7 @@ class Game:
             "viable_actions_after": viable_actions,
             "buy_build_choices_after": list(getattr(self, "current_execution_choices", []) or []),
             "actionable_choices_after": list(getattr(self, "current_actionable_choices", []) or []),
-            "current_best_now_action": dict(best_now) if isinstance(best_now, Mapping) else best_now,
+            "current_best_action": dict(best_action) if isinstance(best_action, Mapping) else best_action,
             "current_ai_execution_plan": list(getattr(self, "current_ai_execution_plan", []) or []),
             "win_check": win_check,
             "game_over": bool(getattr(self, "game_over", False)),
@@ -3662,7 +3662,7 @@ class Game:
         Debug panel, however, displays the best candidate from the scanner row
         (for example the highest-pip city target).  This helper now honours an
         explicitly stored ``candidate`` first, so Continue can execute exactly the
-        same target that BEST NOW displays.
+        same target that Best-Action displays.
         """
         if not isinstance(plan_item, Mapping):
             return {}
@@ -3905,7 +3905,7 @@ class Game:
 
         The planner can express a target as next_settlement@X or new_settlement@X
         with one or more roads_to_build.  This helper normalises those variants so
-        BEST NOW can execute the exact targeted road or settlement instead of a
+        Best-Action can execute the exact targeted road or settlement instead of a
         generic legal candidate.
         """
         direction = self._current_player_strategic_direction()
@@ -4019,8 +4019,8 @@ class Game:
             "blocked_action": action,
             "route_target_id": route_plan.get("target_settlement_id") if isinstance(route_plan, Mapping) else None,
             "route_target_label": target_label,
-            "best_now_label": target_label,
-            "best_now_text": f"Wait / Prio: {target_label}",
+            "best_action_label": target_label,
+            "best_action_text": f"Wait / Prio: {target_label}",
             "round": getattr(self, "round", None),
             "turn": getattr(self, "turn", None),
             "state": getattr(self, "state", None),
@@ -4107,7 +4107,7 @@ class Game:
             return False
 
     def _best_candidate_for_execution_choice(self, choice: Mapping[str, Any]) -> Dict[str, Any]:
-        """Choose the same concrete candidate that BEST NOW should execute.
+        """Choose the same concrete candidate that Best-Action should execute.
 
         For next_settlement/new_settlement strategies this is target-locked:
         - Build settlement uses the planned settlement target only.
@@ -4163,7 +4163,7 @@ class Game:
             text = f"{value:.2f}".rstrip("0").rstrip(".")
         return f"({text} pips)"
 
-    def _best_now_display_label(self, action: str, candidate: Mapping[str, Any]) -> str:
+    def _best_action_display_label(self, action: str, candidate: Mapping[str, Any]) -> str:
         """Return the canonical label displayed by Execution Debug."""
         action = str(action or "")
         if action == "Buy development_card":
@@ -4205,10 +4205,10 @@ class Game:
         self,
         choice: Mapping[str, Any],
         *,
-        source: str = "scanner_best_now",
+        source: str = "scanner_best_action",
         step: int = 1,
     ) -> Dict[str, Any]:
-        """Wrap a scanner choice into the canonical BEST NOW plan-item shape.
+        """Wrap a scanner choice into the canonical Best-Action plan-item shape.
 
         This is the single place where target/route locks are applied, so the
         Execution Debug label and the AI Continue mutation cannot drift apart.
@@ -4260,7 +4260,7 @@ class Game:
 
         pips = self._candidate_pips(candidate) if action in {"Build city", "Build settlement"} else 0.0
         target_id = self._candidate_target_id(candidate) if action in {"Build city", "Build settlement"} else None
-        display_label = self._best_now_display_label(action, candidate)
+        display_label = self._best_action_display_label(action, candidate)
         verb = {
             "Build city": "Build City",
             "Build settlement": "Build Settle",
@@ -4296,12 +4296,12 @@ class Game:
             "action": action,
             "label": self._format_ai_plan_label(concrete_choice),
             "status": "will_try",
-            "reason": str(concrete_choice.get("strategic_reason") or concrete_choice.get("reason") or "Canonical BEST NOW scanner choice."),
+            "reason": str(concrete_choice.get("strategic_reason") or concrete_choice.get("reason") or "Canonical Best-Action scanner choice."),
             "choice": concrete_choice,
             "candidate": dict(candidate) if candidate else {},
             "source": source,
-            "best_now_label": display_label,
-            "best_now_text": f"{verb} {display_label}".strip(),
+            "best_action_label": display_label,
+            "best_action_text": f"{verb} {display_label}".strip(),
             "target_id": target_id,
             "pips": pips,
             "round": getattr(self, "round", None),
@@ -4662,10 +4662,10 @@ class Game:
         key: Any = None,
         proposal: Optional[Mapping[str, Any]] = None,
     ) -> None:
-        """T8-complete: drop frozen BEST NOW / plan rows that re-open a declined deal.
+        """T8-complete: drop frozen Best-Action / plan rows that re-open a declined deal.
 
         After HP declines, Continue must not re-execute a stale Incoming TwP item
-        left in ``current_best_now_action`` or ``current_ai_execution_plan``.
+        left in ``current_best_action`` or ``current_ai_execution_plan``.
         """
         try:
             from core.human_twp_policy import (
@@ -4701,11 +4701,11 @@ class Game:
                     pass
             return False
 
-        # Clear frozen BEST NOW if it is the declined Incoming
+        # Clear frozen Best-Action if it is the declined Incoming
         try:
-            best = getattr(self, "current_best_now_action", None)
+            best = getattr(self, "current_best_action", None)
             if _matches(best):
-                self.current_best_now_action = None
+                self.current_best_action = None
         except Exception:
             pass
 
@@ -4825,8 +4825,8 @@ class Game:
             "proposal": dict(proposal),
             "twp_proposal": dict(proposal),
             "human_twp_policy_decision": dict(policy_decision),
-            "best_now_label": label,
-            "best_now_text": f"Offer HP TwP {label}",
+            "best_action_label": label,
+            "best_action_text": f"Offer HP TwP {label}",
             "round": getattr(self, "round", None),
             "turn": getattr(self, "turn", None),
             "state": getattr(self, "state", None),
@@ -5319,7 +5319,7 @@ class Game:
             except Exception:
                 pass
         else:
-            # T8-complete: exact-key set + v045 dual-write + invalidate BEST NOW
+            # T8-complete: exact-key set + v045 dual-write + invalidate Best-Action
             try:
                 from core.human_twp_policy import remember_human_twp_decline
 
@@ -5427,8 +5427,8 @@ class Game:
                 "binding": True,
                 "reason": "t7_execute_bound_deal",
             },
-            "best_now_label": label,
-            "best_now_text": f"TwP {label} (HP accepted)",
+            "best_action_label": label,
+            "best_action_text": f"TwP {label} (HP accepted)",
             "round": getattr(self, "round", None),
             "turn": getattr(self, "turn", None),
             "state": getattr(self, "state", None),
@@ -5557,7 +5557,7 @@ class Game:
         # Decline: do not auto-execute TwP (no CashRegister on decline).
         if not accepted:
             try:
-                # Re-assert decline memory + clear stale Incoming BEST NOW before replan
+                # Re-assert decline memory + clear stale Incoming Best-Action before replan
                 try:
                     from core.human_twp_policy import (
                         normalize_proposal_key,
@@ -5589,10 +5589,10 @@ class Game:
                                 "reason": "T8: declined deal blocked; no alternate TwP this click.",
                                 "source": "pass_after_decline",
                             }]
-                            self.current_best_now_action = None
+                            self.current_best_action = None
                 except Exception:
                     pass
-                # Final sweep: never leave declined Incoming as BEST NOW
+                # Final sweep: never leave declined Incoming as Best-Action
                 try:
                     self._invalidate_stale_incoming_twp_after_decline(
                         None, original_proposal
@@ -6164,8 +6164,8 @@ class Game:
             "hand_before": list(hand_before),
             "hand_after": list(hand_after),
             "unlocked_action": unlocked_action,
-            "best_now_label": label,
-            "best_now_text": best_text,
+            "best_action_label": label,
+            "best_action_text": best_text,
             "round": getattr(self, "round", None),
             "turn": getattr(self, "turn", None),
             "state": getattr(self, "state", None),
@@ -6636,8 +6636,8 @@ class Game:
             "hand_before": list(selected.get("hand_before") or []),
             "hand_after": list(selected.get("hand_after") or []),
             "unlocked_action": None,  # pure risk valve — no build follow-up required
-            "best_now_label": label,
-            "best_now_text": best_text,
+            "best_action_label": label,
+            "best_action_text": best_text,
             "hand_risk_policy": selected.get("policy"),
             "size_delta": selected.get("size_delta"),
             "keep_at_risk_before": selected.get("keep_at_risk_before"),
@@ -6737,10 +6737,10 @@ class Game:
         plan_item["keep_at_risk_before"] = selected.get("keep_at_risk_before")
         plan_item["keep_at_risk_after"] = selected.get("keep_at_risk_after")
         plan_item["hand_risk_policy"] = selected.get("policy")
-        # Label for BN display
-        bn = str(plan_item.get("best_now_text") or plan_item.get("label") or action)
+        # Label for BA display
+        bn = str(plan_item.get("best_action_text") or plan_item.get("label") or action)
         if "(secondary)" not in bn.lower():
-            plan_item["best_now_text"] = f"{bn} (secondary)".strip()
+            plan_item["best_action_text"] = f"{bn} (secondary)".strip()
         return plan_item
 
     def _secondary_helpful_options(
@@ -6958,9 +6958,9 @@ class Game:
             src = str(item.get("source") or "")
             mode = str(item.get("mode") or "")
             label = str(
-                item.get("best_now_text")
+                item.get("best_action_text")
                 or item.get("label")
-                or item.get("best_now_label")
+                or item.get("best_action_label")
                 or act
             ).strip()
             if act == "TwP":
@@ -7134,8 +7134,8 @@ class Game:
             "hand_before": list(selected.get("hand_before") or []),
             "hand_after": list(selected.get("hand_after") or []),
             "then_plan_item": {},  # no build follow-up — pure risk valve
-            "best_now_label": f"{give_text} -> {get_text}",
-            "best_now_text": best_text,
+            "best_action_label": f"{give_text} -> {get_text}",
+            "best_action_text": best_text,
             "hand_risk_policy": selected.get("policy"),
             "size_delta": selected.get("size_delta"),
             "keep_at_risk_before": selected.get("keep_at_risk_before"),
@@ -7268,7 +7268,7 @@ class Game:
         cost = self._execution_cost_vector_for_action(action)
         hand = self._execution_hand_vector_for_player(player)
         if self._vector_can_pay(hand, cost):
-            # Direct execution should be handled by normal BEST NOW, not TwB.
+            # Direct execution should be handled by normal Best-Action, not TwB.
             return None
 
         live_need = self._vector_subtract_floor_zero(cost, hand)
@@ -7354,7 +7354,7 @@ class Game:
         give_text = self._format_twb_amounts(give, names)
         get_text = self._format_twb_amounts(get, names)
         if fully_unlocks and followup:
-            follow_text = str(followup.get("best_now_text", "") or followup.get("label", action))
+            follow_text = str(followup.get("best_action_text", "") or followup.get("label", action))
             best_text = f"TwB {give_text} -> {get_text}; then {follow_text}".strip()
             reason = f"AI TwB support: unlocks {follow_text}."
             choice_reason = "Legal scanner TwB candidate unlocks current strategic target."
@@ -7397,8 +7397,8 @@ class Game:
             "need_reduced": int(need_reduced),
             "fully_unlocks": bool(fully_unlocks),
             "then_plan_item": dict(followup),
-            "best_now_label": f"{give_text} -> {get_text}",
-            "best_now_text": best_text,
+            "best_action_label": f"{give_text} -> {get_text}",
+            "best_action_text": best_text,
             "round": getattr(self, "round", None),
             "turn": getattr(self, "turn", None),
             "state": getattr(self, "state", None),
@@ -7580,7 +7580,7 @@ class Game:
         return dict(meta)
 
     def _compute_current_best_executable_action(self) -> Optional[Dict[str, Any]]:
-        """Compute the current canonical BEST NOW action from existing scan rows."""
+        """Compute the current canonical Best-Action action from existing scan rows."""
         executable_actions = {"Buy development_card", "Build city", "Build settlement", "Build road"}
         route_plan = self._settlement_route_plan()
         if route_plan.get("kind") == "new_settlement":
@@ -7591,7 +7591,7 @@ class Game:
             action_priority = {"Build city": 1, "Build settlement": 2, "Build road": 3, "Buy development_card": 4}
 
         # S6: elevate city (or path) when endgame sequence says so — fixes road-first
-        # new_settlement BN thrashing a 5th settle while a city is better.
+        # new_settlement BA thrashing a 5th settle while a city is better.
         s6_meta: Dict[str, Any] = {}
         try:
             s6_meta = self._run_endgame_sequence_pick()
@@ -7670,11 +7670,11 @@ class Game:
             )
 
         choice = dict(sorted(rows, key=_sort_key)[0])
-        plan = self._plan_item_from_execution_choice(choice, source="canonical_best_now", step=1)
+        plan = self._plan_item_from_execution_choice(choice, source="canonical_best_action", step=1)
         try:
             if _action_wins_now(str(choice.get("action") or "")):
                 plan["win_now"] = True
-                plan["source"] = "canonical_best_now_win"
+                plan["source"] = "canonical_best_action_win"
         except Exception:
             pass
         try:
@@ -7685,7 +7685,7 @@ class Game:
                     "reason": s6_meta.get("reason"),
                 }
                 if str(choice.get("action") or "") == str(s6_meta.get("immediate_action") or ""):
-                    plan["source"] = str(plan.get("source") or "canonical_best_now") + "_s6"
+                    plan["source"] = str(plan.get("source") or "canonical_best_action") + "_s6"
         except Exception:
             pass
         try:
@@ -7696,13 +7696,13 @@ class Game:
                 plan["la_race"] = bool(slr_c_focus.get("la_race"))
                 plan["lr_race"] = bool(slr_c_focus.get("lr_race"))
                 if str(slr_c_focus.get("focus") or "") in {"lr", "la", "city"}:
-                    plan["source"] = str(plan.get("source") or "canonical_best_now") + "_slr_c"
+                    plan["source"] = str(plan.get("source") or "canonical_best_action") + "_slr_c"
         except Exception:
             pass
         return plan
 
-    def _best_now_action_is_current(self, plan_item: Any) -> bool:
-        """Return True when a stored BEST NOW object belongs to this live turn.
+    def _best_action_is_current(self, plan_item: Any) -> bool:
+        """Return True when a stored Best-Action object belongs to this live turn.
 
         T8-complete: declined Incoming TwP is never “current” (forces recompute /
         fall-through so Continue cannot re-open the same panel).
@@ -7735,24 +7735,24 @@ class Game:
         Execution Debug displays this same object.  AI Continue executes this same
         object.  The method does not refresh the scanner at click time, because a
         refresh can reorder candidates and make the executed target differ from
-        the displayed BEST NOW target.
+        the displayed Best-Action target.
 
         T8-complete: never returns a declined Incoming TwP plan item.
         """
-        stored = getattr(self, "current_best_now_action", None)
-        if self._best_now_action_is_current(stored):
+        stored = getattr(self, "current_best_action", None)
+        if self._best_action_is_current(stored):
             return dict(stored)
         # Drop stale declined Incoming so we do not keep returning it
         if self._plan_item_is_declined_incoming_twp(stored):
             try:
-                self.current_best_now_action = None
+                self.current_best_action = None
             except Exception:
                 pass
 
         plan_item = self._compute_current_best_executable_action()
         if self._plan_item_is_declined_incoming_twp(plan_item):
             plan_item = None
-        self.current_best_now_action = dict(plan_item) if isinstance(plan_item, Mapping) else None
+        self.current_best_action = dict(plan_item) if isinstance(plan_item, Mapping) else None
         return dict(plan_item) if isinstance(plan_item, Mapping) else None
 
     def _dcard_type_order(self) -> List[str]:
@@ -10998,12 +10998,12 @@ class Game:
             self.last_execution_result = result
             return result
 
-        # Do not rescan here.  Continue must execute the canonical BEST NOW
+        # Do not rescan here.  Continue must execute the canonical Best-Action
         # object that was frozen by the latest refresh_viable_actions() call and
         # displayed in Execution Debug.  A click-time rescan can reorder city
         # candidates and cause a displayed target like @40 to execute as @26.
         plan_item = self.get_current_best_executable_action()
-        execution_source = "canonical_best_now" if plan_item is not None else "preview_plan_fallback"
+        execution_source = "canonical_best_action" if plan_item is not None else "preview_plan_fallback"
         if plan_item is None:
             plan_item = self._first_executable_ai_plan_item(plan_before)
         # T8-complete: never Continue-execute a declined Incoming TwP (stale plan)
@@ -11026,7 +11026,7 @@ class Game:
             execution_source = "t8_declined_incoming_blocked"
 
         if plan_item is not None and str(plan_item.get("action", "") or "") == "End turn":
-            reason = str(plan_item.get("reason") or "No executable BEST NOW action.")
+            reason = str(plan_item.get("reason") or "No executable Best-Action action.")
             self.emit_twitter_event(
                 getattr(player, "id", None),
                 f"DBG: {reason} pass."[:180],
@@ -11049,7 +11049,7 @@ class Game:
             else:
                 self._post_check_executed_action(player, plan_item, executed_result)
         else:
-            # BN None + plan only Pass/End turn (common early-game) — still pass.
+            # BA None + plan only Pass/End turn (common early-game) — still pass.
             reason = "no_executable_plan_item"
             try:
                 for row in list(plan_before or []):
@@ -12102,7 +12102,7 @@ class Game:
         self.current_execution_choices = []
         self.current_strategic_needs = []
         self.current_actionable_choices = []
-        self.current_best_now_action = None
+        self.current_best_action = None
         self.last_execution_scan_report = None
         self.last_rescan_reason = "load_game"
         self.last_execution_result = None

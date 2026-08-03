@@ -1320,7 +1320,7 @@ def _format_counter_draft_label(draft: Any) -> str:
 def build_twp_debug_snapshot(game: Any) -> Dict[str, Any]:
     """Compact TwP status for Execution Debug PLAN + Phase0 baselines."""
     mode = get_human_twp_mode(game)
-    best = getattr(game, "current_best_now_action", None)
+    best = getattr(game, "current_best_action", None)
     best_d = dict(best) if isinstance(best, Mapping) else {}
     policy = getattr(game, "last_human_twp_policy_decision", None)
     policy_d = dict(policy) if isinstance(policy, Mapping) else {}
@@ -1328,7 +1328,7 @@ def build_twp_debug_snapshot(game: Any) -> Dict[str, Any]:
 
     action = str(best_d.get("action", "") or "")
     mode_src = str(best_d.get("mode", "") or best_d.get("source", "") or "")
-    label = str(best_d.get("best_now_text") or best_d.get("label") or action or "none")
+    label = str(best_d.get("best_action_text") or best_d.get("label") or action or "none")
 
     # T10: counter builder / last result take priority for PLAN line
     counter = get_pending_twp_counter(game)
@@ -1395,9 +1395,9 @@ def build_twp_debug_snapshot(game: Any) -> Dict[str, Any]:
         "human_twp_mode": mode,
         "line": line,
         "explain": explain,
-        "best_now_action": action or None,
-        "best_now_mode": mode_src or None,
-        "best_now_label": label if action else None,
+        "best_action_kind": action or None,
+        "best_action_mode": mode_src or None,
+        "best_action_label": label if action else None,
         "skip_reasons": list(skip)[:8],
         "empty_diagnosis": list(empty_diag)[:8],
         "live_need": list(live_need)[:5],
@@ -1481,7 +1481,7 @@ def format_twp_debug_rows(snapshot: Optional[Mapping[str, Any]], *, max_rows: in
     skip = list(snapshot.get("skip_reasons") or [])
     if skip and "none" in str(snapshot.get("line", "")).lower() and len(rows) < max_rows:
         rows.append(_fit(f"Skip: {skip[0]}", 56))
-    elif snapshot.get("policy_reason") and snapshot.get("best_now_action") == "Incoming TwP":
+    elif snapshot.get("policy_reason") and snapshot.get("best_action_kind") == "Incoming TwP":
         if len(rows) < max_rows:
             rows.append(_fit(f"Policy: {snapshot.get('policy_reason')}", 56))
     mode = snapshot.get("human_twp_mode")

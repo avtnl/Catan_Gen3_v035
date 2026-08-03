@@ -380,11 +380,11 @@ class EventHandler:
             resource = str(steal.get("stolen_resource") or "resource")
             if not player_id or not opponent_id:
                 return
-            # DEBUG_MODE=False: option A — no resource name in Events
+            # CHECK_MODE=False: option A — no resource name in Events
             try:
-                from core.debug_mode import is_debug_mode
+                from core.debug_mode import is_check_mode
 
-                if is_debug_mode():
+                if is_check_mode():
                     message = f"steals {resource} from P{opponent_id}"
                 else:
                     message = f"steals a card from P{opponent_id}"
@@ -1758,7 +1758,7 @@ class EventHandler:
 
             # Execution Debug tabs are display-only (switch diagnostic layer).
             # Handle before TwP/TwB so trade modals do not swallow debug-tab clicks.
-            # DEBUG_MODE=False: panel is hidden — ignore clicks.
+            # CHECK_MODE=False: panel is hidden — ignore clicks.
             try:
                 from core.debug_mode import should_show_execution_debug
 

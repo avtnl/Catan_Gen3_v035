@@ -5,7 +5,7 @@ Builds multi-edge grow/claim paths using the real continuous-length engine
 
 Consumed by ``ai_road_planner.build_ai_road_plan`` / ``road_allowed_for_ai``.
 Sticky multi-turn hold is S-LR-A2; TFR/E coach use project edges.
-S-LR-C adds dense-pack leader caution, LA race deferral of LR grow, and BN priority.
+S-LR-C adds dense-pack leader caution, LA race deferral of LR grow, and BA priority.
 """
 
 from __future__ import annotations
@@ -398,7 +398,7 @@ def apply_slr_c_action_priority(
     base_priority: Mapping[str, int],
     focus_info: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, int]:
-    """Elevate BN family from pick_turn_focus / S-LR-C race modes.
+    """Elevate BA family from pick_turn_focus / S-LR-C race modes.
 
     Lower int = higher priority (same convention as continue-plan tables).
     """
@@ -416,7 +416,7 @@ def apply_slr_c_action_priority(
                 out["Build road"] = max(int(out.get("Build road") or 3), 4)
     elif focus == "la":
         out["Buy development_card"] = 0
-        # Defer LR grow while LA race is the BN focus
+        # Defer LR grow while LA race is the BA focus
         if "Build road" in out:
             out["Build road"] = max(int(out.get("Build road") or 3), 5)
     elif focus == "settle":

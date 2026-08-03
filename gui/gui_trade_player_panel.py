@@ -1265,7 +1265,7 @@ def draw_twp_counter_panel(game: Any) -> None:
     hp_id = original.get("counterparty_id")
     ai_hand = _player_hand_by_id(game, ai_id)
     hp_hand = _player_hand_by_id(game, hp_id)
-    # DEBUG_MODE=False: do not cap AI steppers by real hand (would leak holdings).
+    # CHECK_MODE=False: do not cap AI steppers by real hand (would leak holdings).
     try:
         from core.debug_mode import twp_counter_ai_hand_cap_enabled
 

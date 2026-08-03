@@ -1,4 +1,4 @@
-"""DEBUG_MODE gates for fair-play vs dig-in UI.
+"""CHECK_MODE gates for fair-play vs dig-in UI.
 
 Core game state always keeps full truth; these helpers only decide what the
 GUI may reveal.
@@ -9,12 +9,12 @@ from __future__ import annotations
 from typing import Any, Optional
 
 
-def is_debug_mode() -> bool:
+def is_check_mode() -> bool:
     """Return True when full dig-in UI is enabled."""
     try:
-        from core.constants import DEBUG_MODE
+        from core.constants import CHECK_MODE
 
-        return bool(DEBUG_MODE)
+        return bool(CHECK_MODE)
     except Exception:
         return False
 
@@ -79,7 +79,7 @@ def steal_involves_human(
     victim_id: Optional[Any] = None,
 ) -> bool:
     """True if human is thief or victim of this steal."""
-    if is_debug_mode():
+    if is_check_mode():
         return True
     if thief_id is not None and player_id_is_human(game, thief_id):
         return True
@@ -109,13 +109,13 @@ def filter_event_feed_message(
 ) -> Optional[str]:
     """Return message for Events, or None to drop.
 
-    DEBUG_MODE False:
+    CHECK_MODE False:
       - drop DBG: lines
       - anonymize steal resource name (option A)
       - anonymize opponent DCard *buy/draw* type (play messages keep type)
     """
     text = str(message or "")
-    if is_debug_mode():
+    if is_check_mode():
         return text
     stripped = text.lstrip()
     if stripped.upper().startswith("DBG:") or stripped.startswith("DBG:"):
@@ -160,33 +160,33 @@ def filter_event_feed_message(
 
 def should_show_opponent_rcard_breakdown(player: Any) -> bool:
     """Per-type Wh/O/Wd/B/Sh on scoreboard."""
-    if is_debug_mode():
+    if is_check_mode():
         return True
     return is_human_player(player)
 
 
 def should_show_steal_detail(game: Any, *, thief_id: Any = None, victim_id: Any = None) -> bool:
     """Steal row / steal contribution to red deltas."""
-    if is_debug_mode():
+    if is_check_mode():
         return True
     return steal_involves_human(game, thief_id=thief_id, victim_id=victim_id)
 
 
 def should_show_execution_debug() -> bool:
-    return is_debug_mode()
+    return is_check_mode()
 
 
 def should_show_full_dcard_triplets(player: Any = None) -> bool:
     """True → new/playable/played; False → played column only.
 
     Human always sees full triplets (own hand management). Opponents only when
-    DEBUG_MODE is True (dig-in).
+    CHECK_MODE is True (dig-in).
     """
     if is_human_player(player):
         return True
-    return is_debug_mode()
+    return is_check_mode()
 
 
 def twp_counter_ai_hand_cap_enabled() -> bool:
     """When False, counter AI steppers use generic max (no hand leak)."""
-    return is_debug_mode()
+    return is_check_mode()

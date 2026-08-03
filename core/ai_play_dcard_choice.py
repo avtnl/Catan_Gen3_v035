@@ -746,7 +746,7 @@ def _enrich_candidates(
                             norm["sla_e_boost"] = "play_mono_ore"
                 except Exception:
                     pass
-                # S-LR-C: when LA race is BN focus, elevate knight over soft LR path cards
+                # S-LR-C: when LA race is BA focus, elevate knight over soft LR path cards
                 if (focus == "la" or la_race) and card == "knight" and bool(row.get("play")):
                     k_reason = str(row.get("reason") or plan.get("reason") or "")
                     if "la" in k_reason or str(norm.get("tier") or "") in {

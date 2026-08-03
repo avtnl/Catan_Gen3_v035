@@ -6,7 +6,7 @@ S6a — hard settlement-cap priority (no ETA math):
 S6b — cheap win-ETA compare among C / S / R using cached ETA + credits + δ.
   Never re-solves the way portfolio (reuse S2b cache spirit).
 
-Does not unlock AUTH (S2a/S2b). Only reorders BN / continue-plan priority when
+Does not unlock AUTH (S2a/S2b). Only reorders BA / continue-plan priority when
 the endgame gate fires and city wins (or hard-cap forces city).
 """
 

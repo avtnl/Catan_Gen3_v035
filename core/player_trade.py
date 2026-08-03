@@ -1105,7 +1105,7 @@ def evaluate_twp_offer(
 def trade_proposal_from_dict(data: Mapping[str, Any]) -> TradeProposal:
     """Rebuild a TradeProposal from its JSON-friendly dictionary form.
 
-    Game stores the chosen TwP candidate in ``current_best_now_action`` as a
+    Game stores the chosen TwP candidate in ``current_best_action`` as a
     dictionary so it can be displayed in the Execution Debug panel.  Continue
     should execute that exact frozen proposal rather than re-selecting a possibly
     different trade at click time.
@@ -4751,7 +4751,7 @@ def _is_inverse_of_recent_accepted_twp(game: Any, proposal: TradeProposal) -> Tu
         P2: 1B  -> 1Wd with P1
 
     The guard is checked both while generating candidates and again immediately
-    before execution, so a frozen/stale BEST NOW proposal cannot execute after a
+    before execution, so a frozen/stale Best-Action proposal cannot execute after a
     different TwP deal has changed the turn context.
     """
 

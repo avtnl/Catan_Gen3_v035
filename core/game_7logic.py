@@ -886,11 +886,11 @@ def steal_random_resource_basic(game: Any, player: Any, opponent_id: Optional[in
     # where selecting and stealing can happen in the same action.
     _show_steal_victim_visual(game, _selected_victim_intersections(game, int(opponent_id)))
 
-    # Events: full resource name only in DEBUG_MODE; else "a card" (option A).
+    # Events: full resource name only in CHECK_MODE; else "a card" (option A).
     try:
-        from core.debug_mode import is_debug_mode
+        from core.debug_mode import is_check_mode
 
-        if is_debug_mode():
+        if is_check_mode():
             steal_message = f"steals {stolen_name} from P{int(opponent_id)}"
         else:
             steal_message = f"steals a card from P{int(opponent_id)}"

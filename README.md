@@ -1,3 +1,5 @@
+![Catan Game Screenshot](docs/screenshot.png)
+
 # Catan Game Project (Gen3_v035)
 
 Python/Pygame implementation of a **Catan-style board game**, developed as an educational AI and game-engine project.
@@ -11,13 +13,15 @@ Python/Pygame implementation of a **Catan-style board game**, developed as an ed
 1. **Initial Placement** — human guidance + several AI placement algorithms
 2. **Execution** — full turn loop for human and AI players
 
+This project covers most Catan features and is playable. It is not a finished product; new releases will follow as development continues.
+
 ## Features
 
 - Hexagonal board (19 land + 26 sea tiles)
 - Dynamic scoreboard and action buttons
 - Pulsing highlights, animations, and confirmation system
 - Events feed
-- Debug support
+- Development and debug support
 - Board Settings: random playboard generation, load/edit playboards, CIBI balance metrics
 - Code split into core/ (rules/AI) and gui/ (Pygame UI)
 
@@ -39,18 +43,17 @@ The project includes several sophisticated Initial Placement strategies:
 
 - Human Execution-phase interaction
 - Trade with Bank
-- Trade with Player and TwP Mode (*)
+- Trade with Player and TwP Mode
 - Buy Development Card
 - Build Road / Settlement / City
 - Robber movement and steal flow
-- Strategy Engine which provides "Intelligence" to AI players (IMPROVED; *)
+- Strategy-Engine which provides "Intelligence" to AI players (IMPROVED)
 - Expected-Hand timing and strategy continuation analysis
-- Playing Development Cards (NEW; *)
-- Game Over and Statistics surfaces (NEW; *)
+- Playing Development Cards (NEW)
+- Load/ resume a full **Saved_Game** at startup (NEW)
+- Game Over and Statistics surfaces (NEW)
 
-(*) = not documented in Overview_v5.pdf
-
-## How the AI decides what to do (Strategy Engine)
+## How the AI decides what to do (Strategy-Engine)
 
 The AI follows a long-term plan chosen from a big list of possible win strategies (about 142 different “ways” to get to 10 victory points — for example “build cities and get Largest Army,” or “expand for Longest Road”).
 
@@ -74,13 +77,12 @@ main.py                 # Entry: pygame loop, hotkeys, phase managers
 core/                   # Rules, AI, strategy, TwP, Phase0, logging
 gui/                    # Pygame UI, panels (TwB/TwP/DCard/discard/…)
 assets/                 # Images & sounds
-catan_142_ways_…csv     # Way / resource requirement table
+catan_142_ways_…csv     # Victory-Way / resource requirement table
+MANUAL.md               # Configuration: constants + player setup
 docs/                   # Notes & design docs (local; some paths gitignored)
 ```
 
 Local-only reference (not required to run Gen3): `_ref_Catan_Gen2_v045/` — ignore / do not treat as part of the published Gen3 source.
-
----
 
 ## Requirements
 
@@ -90,8 +92,6 @@ Local-only reference (not required to run Gen3): `_ref_Catan_Gen2_v045/` — ign
 Optional for development:
 
 - `pytest` (unit tests under `tests/`)
-
----
 
 ## Install & run
 
@@ -111,7 +111,26 @@ python main.py
 
 On first run, focus the **game window** (not only the terminal/IDE) so keyboard shortcuts work.
 
----
+## Configuration
+
+Tunable flags live in [`core/constants.py`](core/constants.py) (load save/map, human seats, victory points, `CHECK_MODE`, …).
+
+Player seats and each AI’s **initial placement algorithm** are set in [`core/game.py`](core/game.py) inside `_initialize_players()`.
+
+**Full explanations** (what each flag does, reserved/future flags, seat `id_` / color / `sequence` notes):
+
+→ **[MANUAL.md](MANUAL.md)**
+
+Quick examples:
+
+| Goal | Setting |
+|------|---------|
+| Normal new game | `LOAD_GAME = False` |
+| Resume a save | `LOAD_GAME = True` + `SAVED_GAME = "…"` |
+| Fair play UI | `CHECK_MODE = False` |
+| Human on White (seat 3) | `HUMAN_PLAYER = True`, `HP_ID = [3]` |
+
+Restart the app after changing constants or `_initialize_players()`.
 
 ## Useful controls / debugging
 
@@ -121,42 +140,37 @@ On first run, focus the **game window** (not only the terminal/IDE) so keyboard 
 | **F9** | Save Phase0 AI baseline for the **current** player (if hooks installed) |
 | **F8** | Same as F9 (fallback when the IDE steals F9) |
 
-For normal play you only need the mouse. F8/F9 are for developers capturing AI diagnostics.
+CHECK_MODE, which is an Analysis-oriented UI: extra strategy/card detail and debug chrome (e.g. Execution Debug). Off = normal play privacy. Controlled by the master flag (in `core/constants.py`).
 
-Strategy / log basenames are configured in `core/constants.py`.
+For normal play: Set CHECK_MODE=False and you only need the mouse. F8/F9 are for developers capturing AI diagnostics.
+
+Strategy / log basenames are configured in `core/constants.py` (see [MANUAL.md](MANUAL.md)).
 
 Slow performance (pipeline) steps can auto-write `Phase0_AI_Baseline_auto_slow_*.json` (often gitignored).
-
----
 
 ## Tools
 
 This Gen3 codebase was developed and refactored with help from AI coding assistants:
 
 - Early porting and design discussions: **OpenAI ChatGPT**
-- Later implementation and dig-in work: **xAI Grok** - Grok Build (4.5)
+- Later implementation and dig-in work: **xAI Grok** — Grok Build (4.5)
 
 The game itself runs on **Python** and **Pygame**. Optional developer tooling includes **pytest** (local tests) and in-game diagnostics (F8/F9 Phase0 captures).
 
----
-
 ## Acknowledgements and external inspiration
+
 This project was developed as an educational AI/game-engine project and builds on several sources of inspiration.
 
-First, I would like to acknowledge Lauren Nagel’s work, Analysis of “The Settlers of Catan” Using Markov Chains. That paper helped inspire the project’s early exploration of Markov-style evaluation for Initial Placement. In this project, that idea was adapted into a practical placement-evaluation approach suitable for a Python/Pygame implementation.
+First, I would like to acknowledge Lauren Nagel’s work, *Analysis of “The Settlers of Catan” Using Markov Chains*. That paper helped inspire the project’s early exploration of Markov-style evaluation for Initial Placement. In this project, that idea was adapted into a practical placement-evaluation approach suitable for a Python/Pygame implementation.
 
-Second, I would like to acknowledge the strategy articles published by Player One on BoardGameAnalysis.com, especially the series The 102/143 Ways to Win at Catan, Parts I, II and III. This project uses a 142-way requirements table, 100% based on this work. Player One also wrote "What is a balanced Catan board" which describes the CIBI index, also implemented in the code
+Second, I would like to acknowledge the strategy articles published by Player One on BoardGameAnalysis.com, especially the series *The 102/143 Ways to Win at Catan*, Parts I, II and III. This project uses a 142-way requirements table based on that work. Player One also wrote *What is a balanced Catan board*, which describes the CIBI index, also implemented in the code.
 
 The implementation in this repository is my own educational adaptation. The referenced works served as inspiration for strategic thinking, probability-based evaluation, and the organization of possible paths to victory; they are not copied code or direct implementations.
-
----
 
 ## License
 
 MIT — see [LICENSE](LICENSE).  
 Copyright (c) 2026 Anthony van Tilburg.
-
----
 
 ## Disclaimer
 

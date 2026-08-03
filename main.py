@@ -1,14 +1,21 @@
 """Main entry point for the Catan game.
 
 Updated for the modular Execution-phase flow:
-- InitialPlacement still starts exactly as before.
+- InitialPlacement still starts exactly as before (unless LOAD_GAME at cold boot).
+- LOAD_GAME + SAVED_GAME (core.constants) resume a full Saved_Game and skip IP.
+- New Game / Settings end-session always start a fresh IP session (ignore LOAD_GAME).
 - Execution turn scans are triggered by Game.begin_execution_turn() / Game.advance_turn().
 - GUI buttons are refreshed every loop so Roll Dices / End Turn state can change.
 - F9 can write a Phase-0 AI baseline capture when phase0_baseline_hooks is installed.
 - Closing the window no longer runs the "game over" celebration by accident.
 - W3: after game_over the loop stays alive for Statistics ↔ Playboard / New Game.
 """
+from __future__ import annotations
+
 from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, Optional
+
 import pygame
 
 from core.game import Game
@@ -278,6 +285,269 @@ def _create_fresh_game_session(gui=None):
     return game, gui
 
 
+def resolve_saved_game_path(filename: str) -> Optional[Path]:
+    """Locate a Saved_Game file (cwd, project root, optional SAVE_PATH)."""
+    name = str(filename or "").strip()
+    if not name:
+        return None
+    candidates: list[Path] = []
+    p = Path(name)
+    if p.is_absolute():
+        candidates.append(p)
+    else:
+        candidates.append(Path.cwd() / name)
+        try:
+            candidates.append(Path(__file__).resolve().parent / name)
+        except Exception:
+            pass
+        try:
+            from core.constants import SAVE_PATH
+
+            candidates.append(Path(SAVE_PATH) / name)
+        except Exception:
+            pass
+    seen: set[str] = set()
+    for cand in candidates:
+        try:
+            key = str(cand.resolve()) if cand.exists() else str(cand)
+        except Exception:
+            key = str(cand)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            if cand.is_file():
+                return cand
+        except Exception:
+            continue
+    return None
+
+
+def try_load_game_at_boot(game: Game) -> Dict[str, Any]:
+    """Cold-boot only: if LOAD_GAME, restore SAVED_GAME into ``game``.
+
+    Returns a result dict:
+      ok, skipped, reason?, filename?, path?, load_result?
+    Does not paint UI. New Game paths must not call this.
+    """
+    try:
+        from core.constants import LOAD_GAME, SAVED_GAME
+    except Exception as exc:
+        return {
+            "ok": False,
+            "skipped": True,
+            "reason": f"constants_import_failed: {exc}",
+        }
+
+    if not bool(LOAD_GAME):
+        return {"ok": False, "skipped": True, "reason": "LOAD_GAME=False"}
+
+    filename = str(SAVED_GAME or "").strip()
+    if not filename:
+        return {
+            "ok": False,
+            "skipped": False,
+            "reason": "SAVED_GAME empty",
+            "filename": filename,
+        }
+
+    path = resolve_saved_game_path(filename)
+    if path is None:
+        return {
+            "ok": False,
+            "skipped": False,
+            "reason": f"saved game file not found: {filename}",
+            "filename": filename,
+        }
+
+    try:
+        load_result = game.load_game(str(path), strict=True)
+    except Exception as exc:
+        return {
+            "ok": False,
+            "skipped": False,
+            "reason": f"load_game failed: {exc}",
+            "filename": filename,
+            "path": str(path),
+        }
+
+    if not isinstance(load_result, dict) or not load_result.get("ok"):
+        return {
+            "ok": False,
+            "skipped": False,
+            "reason": "load_game returned not ok",
+            "filename": filename,
+            "path": str(path),
+            "load_result": load_result,
+        }
+
+    return {
+        "ok": True,
+        "skipped": False,
+        "filename": filename,
+        "path": str(path),
+        "load_result": load_result,
+        "round": getattr(game, "round", None),
+        "turn": getattr(game, "turn", None),
+        "phase": getattr(game, "phase", None),
+        "state": getattr(game, "state", None),
+        "game_over": bool(getattr(game, "game_over", False)),
+    }
+
+
+def _enter_loaded_session(
+    game: Game, gui: GUI, gui_hp: GUIHumanPlayer, *, boot_info: Optional[Dict[str, Any]] = None
+) -> None:
+    """Paint UI after a successful load_game; never runs Initial Placement."""
+    WIN.fill(COLORS["LGRAY"])
+    try:
+        if hasattr(gui, "stop_all_animations"):
+            gui.stop_all_animations(redraw_board=False)
+        if hasattr(gui, "resume_animations"):
+            gui.resume_animations()
+        for attr in (
+            "animate_queue_elements",
+            "animate_queue_intersections",
+            "animate_queue_roads",
+            "animate_queue_tiles",
+        ):
+            q = getattr(gui, attr, None)
+            if isinstance(q, list):
+                q.clear()
+    except Exception:
+        pass
+
+    # Treat load as mid-game: show Events/Debug; Settings first-PLAY gate satisfied.
+    try:
+        gui.events_debug_revealed = True
+    except Exception:
+        pass
+    try:
+        gui.ip_started_via_play = True
+        game.ip_started_via_play = True
+    except Exception:
+        pass
+    try:
+        from gui.gui_settings_button import ensure_ui_settings
+
+        ensure_ui_settings(game)
+        game.ui_settings["mode"] = "off"
+        game.ui_settings["board_settings_open"] = False
+        game.ui_settings["board_settings_page"] = "menu"
+        game.ui_settings["confirm_visible"] = False
+        game.ui_settings["request_end_session_for_settings"] = False
+        game.ui_settings["message"] = ""
+        game.ui_settings["status_line"] = ""
+    except Exception:
+        pass
+
+    try:
+        gui.game = game
+        gui.round_number = game.round
+        gui.turn = game.turn
+    except Exception:
+        pass
+    game.gui = gui
+
+    # Terrain/ports first, then permanent pieces. display_fresh_board alone is the
+    # empty IP board (no roads/settlements/cities/robber).
+    try:
+        if hasattr(gui, "draw_board_base"):
+            gui.draw_board_base(game.board)
+        else:
+            gui.display_fresh_board(game.board, scoreboard_tf=False)
+    except Exception:
+        try:
+            gui.display_fresh_board(game.board, scoreboard_tf=False)
+        except Exception:
+            pass
+    try:
+        if hasattr(gui, "draw_all_permanent_buildings"):
+            gui.draw_all_permanent_buildings(game.board)
+    except Exception as exc:
+        print(f"Loaded session: draw permanent buildings failed: {exc}")
+    try:
+        if hasattr(gui, "draw_robber_from_board"):
+            gui.draw_robber_from_board(game.board)
+    except Exception:
+        pass
+
+    try:
+        gui.update_round_turn(game, special=False)
+    except Exception:
+        pass
+    try:
+        gui.update_scoreboard(game)
+    except Exception:
+        pass
+
+    game_over = bool(getattr(game, "game_over", False))
+    if game_over:
+        try:
+            ensure_post_game_ui(game)
+            draw_game_over_panel(game)
+        except Exception:
+            pass
+    else:
+        try:
+            if str(getattr(game, "phase", "") or "") == "Execution":
+                if getattr(game, "current_viable_action_scan", None) is None:
+                    game.refresh_viable_actions("enter_loaded_session")
+        except Exception as exc:
+            print(f"Loaded session: viable scan failed: {exc}")
+        try:
+            gui_hp.show_buttons_HP(game, analysis_tf=False)
+        except Exception:
+            pass
+        try:
+            gui.draw_execution_debug_panel(game)
+        except Exception:
+            pass
+        try:
+            if hasattr(gui, "update_twitter"):
+                gui.update_twitter()
+        except Exception:
+            pass
+
+    try:
+        from gui.gui_settings_button import draw_settings_button
+
+        draw_settings_button(game)
+    except Exception:
+        pass
+
+    info = boot_info or {}
+    print(
+        "DEBUG: Loaded session ready — "
+        f"R{getattr(game, 'round', '?')}T{getattr(game, 'turn', '?')} "
+        f"phase={getattr(game, 'phase', None)} state={getattr(game, 'state', None)} "
+        f"game_over={game_over} "
+        f"file={info.get('path') or info.get('filename') or '?'}"
+    )
+    _render_runtime_gui(game, gui, gui_hp)
+    pygame.display.update()
+
+
+def _start_session(game: Game, gui: GUI, gui_hp: GUIHumanPlayer, *, allow_load_game: bool) -> bool:
+    """Start either loaded Execution/GameOver or Initial Placement.
+
+    Returns True if a saved game was loaded (caller may set game_over_announced).
+    ``allow_load_game`` is True only on cold boot — New Game must pass False.
+    """
+    if allow_load_game:
+        boot = try_load_game_at_boot(game)
+        if boot.get("ok"):
+            _enter_loaded_session(game, gui, gui_hp, boot_info=boot)
+            return True
+        if not boot.get("skipped"):
+            print(
+                "WARNING: LOAD_GAME requested but load failed — "
+                f"{boot.get('reason') or 'unknown'}. Falling back to Initial Placement."
+            )
+    _start_initial_placement(game, gui, gui_hp)
+    return False
+
+
 def _start_initial_placement(game: Game, gui: GUI, gui_hp: GUIHumanPlayer) -> None:
     WIN.fill(COLORS["LGRAY"])
     # Clear any leftover placement/robber animations from a prior aborted session
@@ -373,11 +643,13 @@ def main():
     gui_hp = GUIHumanPlayer()
     event_handler = EventHandler()
 
-    _start_initial_placement(game, gui, gui_hp)
+    # Cold boot only: honor LOAD_GAME / SAVED_GAME (skip IP when load succeeds).
+    loaded_at_boot = _start_session(game, gui, gui_hp, allow_load_game=True)
 
     running = True
     user_quit = False
-    game_over_announced = False
+    # Avoid re-firing game-over chrome if we already entered a finished save.
+    game_over_announced = bool(loaded_at_boot and getattr(game, "game_over", False))
 
     while running:
         for event in pygame.event.get():
@@ -434,7 +706,8 @@ def main():
                     pass
                 game, gui = _create_fresh_game_session(gui)
                 game_over_announced = False
-                _start_initial_placement(game, gui, gui_hp)
+                # Always fresh IP — do not re-apply LOAD_GAME
+                _start_session(game, gui, gui_hp, allow_load_game=False)
                 # Like normal boot: mode off, no Board Settings auto-open
                 try:
                     if hasattr(gui, "resume_animations"):
@@ -459,7 +732,8 @@ def main():
                 print("DEBUG: New Game requested — starting a fresh session")
                 game, gui = _create_fresh_game_session(gui)
                 game_over_announced = False
-                _start_initial_placement(game, gui, gui_hp)
+                # Always fresh IP — do not re-apply LOAD_GAME
+                _start_session(game, gui, gui_hp, allow_load_game=False)
                 continue
         except Exception as exc:
             print(f"New Game failed: {exc}")

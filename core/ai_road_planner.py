@@ -357,7 +357,7 @@ def _target_from_direction(direction: Mapping[str, Any]) -> Optional[int]:
             return target
 
     # Parse labels like "new_settlement@49".
-    for key in ("target_label", "label", "supporting_action", "best_now_label", "recommendation"):
+    for key in ("target_label", "label", "supporting_action", "best_action_label", "recommendation"):
         text = str(direction.get(key, "") or "")
         if "@" in text:
             maybe = _as_int(text.split("@")[-1].strip().split()[0])

@@ -75,7 +75,7 @@ def draw_execution_debug_panel(game: Any) -> None:
     """Draw the tabbed Execution Debug panel for the current-turn player.
 
     Layout contract:
-    - BEST NOW and cross-layer consistency are always visible at the top.
+    - Best-Action and cross-layer consistency are always visible at the top.
     - Only one detail layer is shown at a time, selected by bottom tabs.
     - Dice/robber forcing is intentionally not explained here; the button panel
       owns those control-flow affordances.
@@ -174,12 +174,12 @@ def draw_execution_debug_panel(game: Any) -> None:
     direction = _strategy_direction(player)
     bridge = _current_execution_bridge(game, report)
     authority = _project_authority(game, report)
-    best_now = _canonical_best_now_action(game)
+    best_action = _canonical_best_action(game)
     turn_plan = _current_ai_turn_plan(game, report)
     portfolio_audit = _current_way_portfolio_audit(game, report, direction, player)
-    active_project = _active_project_from_context(game, report, authority, best_now, direction)
-    warnings = _collect_execution_debug_warnings(game, player, report, choices, direction, authority, best_now, turn_plan, active_project, portfolio_audit)
-    tab_status = _debug_tab_statuses(warnings, direction, authority, best_now, turn_plan, active_project, portfolio_audit)
+    active_project = _active_project_from_context(game, report, authority, best_action, direction)
+    warnings = _collect_execution_debug_warnings(game, player, report, choices, direction, authority, best_action, turn_plan, active_project, portfolio_audit)
+    tab_status = _debug_tab_statuses(warnings, direction, authority, best_action, turn_plan, active_project, portfolio_audit)
 
     warning_count = len(warnings)
     _blit_right(
@@ -191,7 +191,7 @@ def draw_execution_debug_panel(game: Any) -> None:
     )
     y += 20
 
-    # Sticky micro-status (S3/S11–S13): Target always visible (S@/C@ multi), BN, way, WARN
+    # Sticky micro-status (S3/S11–S13): Target always visible (S@/C@ multi), BA, way, WARN
     target_sticky = _sticky_target_text(direction, player)
     _blit(
         font,
@@ -202,10 +202,10 @@ def draw_execution_debug_panel(game: Any) -> None:
     )
     y += line_h
 
-    best_text = _best_now_display_text(game, player, direction, choices, report)
+    best_text = _best_action_display_text(game, player, direction, choices, report)
     _blit(
         bold if best_text and best_text != "—" else font,
-        _fit_text(f"BN: {best_text or '—'}", 56),
+        _fit_text(f"BA: {best_text or '—'}", 56),
         x,
         y,
         COLORS["DGRAY"] if not best_text or best_text == "—" else COLORS["BLACK"],
@@ -248,7 +248,7 @@ def draw_execution_debug_panel(game: Any) -> None:
         elif selected == "SCORE":
             _draw_tab_score(game, player, direction, portfolio_audit, active_project, authority, choices, warnings, x, y, line_h, font, bold, clip_panel)
         elif selected == "PLAN":
-            _draw_tab_plan(game, report, best_now, turn_plan, direction, portfolio_audit, warnings, x, y, line_h, font, bold, clip_panel)
+            _draw_tab_plan(game, report, best_action, turn_plan, direction, portfolio_audit, warnings, x, y, line_h, font, bold, clip_panel)
         else:
             _blit(font, "Unknown debug tab", x, y, COLORS["DGRAY"])
 
@@ -329,10 +329,10 @@ def _draw_tab_header_warnings(tab: str, warnings: Sequence[Mapping[str, Any]], x
 
 
 def _plan_item_display_label(item: Mapping[str, Any]) -> str:
-    """Human-readable label for one continue-plan / BEST NOW item."""
+    """Human-readable label for one continue-plan / Best-Action item."""
     if not isinstance(item, Mapping):
         return "—"
-    for key in ("best_now_text", "label", "message", "best_now_label"):
+    for key in ("best_action_text", "label", "message", "best_action_label"):
         text = str(item.get(key) or "").strip()
         if text:
             return text
@@ -387,7 +387,7 @@ def _execution_plan_is_forced(game: Any, plan_rows: Sequence[Mapping[str, Any]])
 
 
 def _planned_sequence_rows(game: Any) -> List[Dict[str, Any]]:
-    """Normalize AI continue plan (or BEST NOW fallback) for SCAN Section A.
+    """Normalize AI continue plan (or Best-Action fallback) for SCAN Section A.
 
     Display-only. Does not invent a plan for humans when none exists.
     Each row: step, action, family, label, source, status, marker.
@@ -427,11 +427,11 @@ def _planned_sequence_rows(game: Any) -> List[Dict[str, Any]]:
             if len(rows) >= MAX_PLANNED_SCAN_STEPS:
                 break
     else:
-        # Single-step fallback from frozen BEST NOW (AI checkpoint), not human invent.
-        canonical = _canonical_best_now_action(game)
+        # Single-step fallback from frozen Best-Action (AI checkpoint), not human invent.
+        canonical = _canonical_best_action(game)
         if isinstance(canonical, Mapping) and canonical.get("action"):
             action = str(canonical.get("action") or "").strip()
-            text = str(canonical.get("best_now_text") or "").strip()
+            text = str(canonical.get("best_action_text") or "").strip()
             if action and action not in {"Roll dice", "Roll Dices", "AwaitingDiceRoll"}:
                 if not text.startswith(("Wait", "No ", "Roll")):
                     _append_item(canonical, 1)
@@ -577,7 +577,7 @@ def _draw_tab_scan(
 
     choices_by_action = {str(row.get("action", "")): row for row in choices if isinstance(row, Mapping)}
     flags, candidates_by_action, blockers_by_action = _scan_parts(scan)
-    canonical = _canonical_best_now_action(game)
+    canonical = _canonical_best_action(game)
     has_plan = bool(plan_rows)
 
     for action, label in ACTION_ROWS:
@@ -628,9 +628,9 @@ def _draw_tab_scan(
             elif not detail:
                 # legality-only: optional best label
                 if str(canonical.get("action", "") or "") == action and str(
-                    canonical.get("best_now_label", "") or ""
+                    canonical.get("best_action_label", "") or ""
                 ):
-                    detail = f"best {canonical.get('best_now_label')}"
+                    detail = f"best {canonical.get('best_action_label')}"
                 else:
                     detail = f"best {_best_label_for_action(game, player, action, candidates)}".strip()
         elif marker == "L":
@@ -1697,7 +1697,7 @@ def _score_reason_compare_line(sel_label: str, selected: Mapping[str, Any], riv_
 def _draw_tab_plan(
     game: Any,
     report: Mapping[str, Any],
-    best_now: Mapping[str, Any],
+    best_action: Mapping[str, Any],
     turn_plan: Mapping[str, Any],
     direction: Mapping[str, Any],
     portfolio_audit: Mapping[str, Any],
@@ -1715,7 +1715,7 @@ def _draw_tab_plan(
     twp_rows = _twp_plan_rows(game, report)
     if not isinstance(turn_plan, Mapping) or not turn_plan:
         rows: List[str] = ["Plan: single-step (no multi-step object)"]
-        next_line = _plan_next_from_direction(direction, best_now)
+        next_line = _plan_next_from_direction(direction, best_action)
         if next_line:
             rows.append(next_line)
         roads = direction.get("roads_to_build") if isinstance(direction, Mapping) else None
@@ -1738,9 +1738,9 @@ def _draw_tab_plan(
     steps = [s for s in list(turn_plan.get("steps", []) or []) if isinstance(s, Mapping)]
     for idx, step in enumerate(steps[:4], start=1):
         raw_label = _action_item_text(step) or str(step.get("action") or "-")
-        rows.append(f"{idx}) {_fit_text(_compact_best_now_text(raw_label), 48)}")
+        rows.append(f"{idx}) {_fit_text(_compact_best_action_text(raw_label), 48)}")
     if not steps:
-        next_line = _plan_next_from_direction(direction, best_now)
+        next_line = _plan_next_from_direction(direction, best_action)
         if next_line:
             rows.append(next_line)
 
@@ -2017,7 +2017,7 @@ def _short_plan_rec_text(rec: Any) -> str:
     return text[:28]
 
 
-def _plan_next_from_direction(direction: Mapping[str, Any], best_now: Mapping[str, Any]) -> str:
+def _plan_next_from_direction(direction: Mapping[str, Any], best_action: Mapping[str, Any]) -> str:
     """Compact next step: short support | short rec (S3)."""
     support = direction.get("supporting_action_type") if isinstance(direction, Mapping) else None
     rec = direction.get("recommendation") if isinstance(direction, Mapping) else None
@@ -2046,10 +2046,10 @@ def _plan_next_from_direction(direction: Mapping[str, Any], best_now: Mapping[st
         bits.append(f"@{_target_label(tid).lstrip('@')}")
     if bits:
         return "Next: " + " | ".join(bits)
-    if isinstance(best_now, Mapping) and best_now:
-        text = _action_item_text(best_now) or str(best_now.get("best_now_text") or best_now.get("action") or "")
+    if isinstance(best_action, Mapping) and best_action:
+        text = _action_item_text(best_action) or str(best_action.get("best_action_text") or best_action.get("action") or "")
         if text:
-            return f"Next: {_compact_best_now_text(text)[:40]}"
+            return f"Next: {_compact_best_action_text(text)[:40]}"
     return ""
 
 
@@ -2190,9 +2190,9 @@ def _draw_scan_rows(
         blockers = list(choice.get("blockers", []) or blockers_by_action.get(action, []) or []) if isinstance(choice, Mapping) else list(blockers_by_action.get(action, []) or [])
         candidate_count = int(choice.get("candidate_count", len(candidates)) or len(candidates)) if isinstance(choice, Mapping) else len(candidates)
 
-        canonical = _canonical_best_now_action(game)
+        canonical = _canonical_best_action(game)
         canonical_action = str(canonical.get("action", "") or "") if canonical else ""
-        canonical_label = str(canonical.get("best_now_label", "") or "") if canonical else ""
+        canonical_label = str(canonical.get("best_action_label", "") or "") if canonical else ""
         blocked_action = str(canonical.get("blocked_action", "") or "") if canonical else ""
         canonical_marks_actionable = _canonical_scan_row_is_best_action(canonical, action)
 
@@ -2203,10 +2203,10 @@ def _draw_scan_rows(
             or (strategy_locked and candidate_count > 0)
         )
         display_viable = raw_viable or bool(choice.get("viable", False)) if isinstance(choice, Mapping) else raw_viable
-        # Phase 3.2: synthetic BEST NOW bridge actions, especially TwB rescue
+        # Phase 3.2: synthetic Best-Action bridge actions, especially TwB rescue
         # actions, may not be present in current_actionable_choices.  Still
         # mark the matching SCAN row as actionable so the panel clearly shows
-        # which available action BEST NOW will execute.
+        # which available action Best-Action will execute.
         if canonical_marks_actionable:
             display_viable = True
 
@@ -2401,9 +2401,9 @@ def _draw_bridge_rows(
 
 
 def _canonical_scan_row_is_best_action(canonical: Mapping[str, Any], action: str) -> bool:
-    """Return True when a SCAN row is the frozen BEST NOW action.
+    """Return True when a SCAN row is the frozen Best-Action action.
 
-    Phase 3.2 uses this for synthetic bridge actions.  Some BEST NOW items are
+    Phase 3.2 uses this for synthetic bridge actions.  Some Best-Action items are
     not emitted as current_actionable_choices because they are composed late by
     Game, for example ``TwB 4 Wood -> 1 Ore; then Buy DCard``.  Those rows
     should still display as red/bold ``A`` in SCAN.  Wait/pass/blocked route
@@ -2418,20 +2418,20 @@ def _canonical_scan_row_is_best_action(canonical: Mapping[str, Any], action: str
         return False
     if canonical_action in {"", "End turn", "Pass", "Roll dice"}:
         return False
-    text = str(canonical.get("best_now_text", "") or canonical.get("label", "") or "").strip()
+    text = str(canonical.get("best_action_text", "") or canonical.get("label", "") or "").strip()
     if text.startswith(("Wait", "No ", "Roll", "Resolve")):
         return False
     return True
 
 
-def _canonical_best_now_action(game: Any) -> Mapping[str, Any]:
-    """Return Game's frozen BEST NOW object, if available."""
-    item = getattr(game, "current_best_now_action", None)
+def _canonical_best_action(game: Any) -> Mapping[str, Any]:
+    """Return Game's frozen Best-Action object, if available."""
+    item = getattr(game, "current_best_action", None)
     if isinstance(item, Mapping) and item.get("action"):
         return dict(item)
     report = getattr(game, "last_execution_scan_report", None)
     if isinstance(report, Mapping):
-        item = report.get("canonical_best_now_action")
+        item = report.get("canonical_best_action")
         if isinstance(item, Mapping) and item.get("action"):
             return dict(item)
     return {}
@@ -2447,7 +2447,7 @@ def _draw_actionable_rows(
     bold: Any,
     panel: pygame.Rect,
 ) -> int:
-    canonical_blocked = _canonical_best_now_action(game)
+    canonical_blocked = _canonical_best_action(game)
     if canonical_blocked and bool(canonical_blocked.get("route_blocked")):
         _blit(font, "None", x, y, COLORS["DGRAY"])
         return y + line_h
@@ -2462,9 +2462,9 @@ def _draw_actionable_rows(
             break
         action = str(row.get("action", ""))
         candidates = list(row.get("candidates", []) or [])
-        canonical = _canonical_best_now_action(game) if idx == 1 else {}
+        canonical = _canonical_best_action(game) if idx == 1 else {}
         if canonical and str(canonical.get("action", "") or "") == action:
-            best = str(canonical.get("best_now_label", "") or "")
+            best = str(canonical.get("best_action_label", "") or "")
         else:
             best = _best_label_for_action(game, player, action, candidates)
         text = f"{idx}. {_short_action(action)} {best}".strip()
@@ -3329,7 +3329,7 @@ def _hand_vector(player: Any) -> List[int]:
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-def _best_now_or_wait(
+def _best_action_or_wait(
     game: Any,
     player: Any,
     direction: Mapping[str, Any],
@@ -3343,13 +3343,13 @@ def _best_now_or_wait(
     if state in ROBBER_STATES or forced == "robber":
         return "Resolve robber / steal"
 
-    canonical = _canonical_best_now_action(game)
+    canonical = _canonical_best_action(game)
     if canonical:
-        text = str(canonical.get("best_now_text", "") or "").strip()
+        text = str(canonical.get("best_action_text", "") or "").strip()
         if text:
             return text
         action = str(canonical.get("action", "") or "")
-        best = str(canonical.get("best_now_label", "") or "")
+        best = str(canonical.get("best_action_label", "") or "")
         verb = {
             BUILD_CITY: "Build City",
             BUILD_SETTLEMENT: "Build Settle",
@@ -4383,7 +4383,7 @@ def _active_project_from_context(
     game: Any,
     report: Mapping[str, Any],
     authority: Mapping[str, Any],
-    best_now: Mapping[str, Any],
+    best_action: Mapping[str, Any],
     direction: Mapping[str, Any],
 ) -> Dict[str, Any]:
     if isinstance(authority, Mapping):
@@ -4395,7 +4395,7 @@ def _active_project_from_context(
             out.setdefault("project_score", authority.get("project_score"))
             out.setdefault("project_priority_tier", authority.get("project_priority_tier"))
             return out
-    for source in (best_now, report, getattr(game, "current_way_portfolio_audit", None), direction):
+    for source in (best_action, report, getattr(game, "current_way_portfolio_audit", None), direction):
         if not isinstance(source, Mapping):
             continue
         for key in (
@@ -4413,35 +4413,35 @@ def _active_project_from_context(
     return {}
 
 
-def _best_now_display_text(
+def _best_action_display_text(
     game: Any,
     player: Any,
     direction: Mapping[str, Any],
     choices: Sequence[Mapping[str, Any]],
     report: Mapping[str, Any],
 ) -> str:
-    """Return BEST NOW text without dice/robber forced-flow instructions.
+    """Return Best-Action text without dice/robber forced-flow instructions.
 
-    Prefer continue-plan step 1 when present so sticky BN matches SCAN Plan.
+    Prefer continue-plan step 1 when present so sticky BA matches SCAN Plan.
     """
     del report  # reserved for future preview cross-check
-    # Align sticky BN with SCAN planned sequence (same source of truth).
+    # Align sticky BA with SCAN planned sequence (same source of truth).
     try:
         plan_rows = _planned_sequence_rows(game)
         if plan_rows:
             label = str(plan_rows[0].get("label") or "").strip()
             if label:
-                return _compact_best_now_text(label)
+                return _compact_best_action_text(label)
     except Exception:
         pass
 
-    canonical = _canonical_best_now_action(game)
+    canonical = _canonical_best_action(game)
     if canonical:
-        text = str(canonical.get("best_now_text", "") or "").strip()
+        text = str(canonical.get("best_action_text", "") or "").strip()
         if text:
-            return _compact_best_now_text(text)
+            return _compact_best_action_text(text)
         action = str(canonical.get("action", "") or "")
-        best = str(canonical.get("best_now_label", "") or "")
+        best = str(canonical.get("best_action_label", "") or "")
         verb = {
             BUILD_CITY: "Build City",
             BUILD_SETTLEMENT: "Build Settle",
@@ -4449,7 +4449,7 @@ def _best_now_display_text(
             BUY_DCARD: "Buy DCard",
         }.get(action, _short_action(action))
         if action and action not in {"Roll dice", "Resolve robber"}:
-            return _compact_best_now_text(f"{verb} {best}".strip())
+            return _compact_best_action_text(f"{verb} {best}".strip())
 
     # Do not fall back to Roll dice / robber copy here. That belongs to the
     # button panel.  Only show strategic/actionable state if available.
@@ -4466,16 +4466,16 @@ def _best_now_display_text(
             BUILD_ROAD: "Road",
             BUY_DCARD: "Buy DCard",
         }.get(action, _short_action(action))
-        return _compact_best_now_text(f"{verb} {best}".strip())
+        return _compact_best_action_text(f"{verb} {best}".strip())
 
     target = _strategy_target_text(game, direction)
     if target:
-        return _compact_best_now_text(str(target))
+        return _compact_best_action_text(str(target))
     return "—"
 
 
-def _compact_best_now_text(text: str) -> str:
-    """Normalize BN phrasing: 'Wait / Prio: road [27,38]' → 'Road [27, 38]'."""
+def _compact_best_action_text(text: str) -> str:
+    """Normalize BA phrasing: 'Wait / Prio: road [27,38]' → 'Road [27, 38]'."""
     raw = str(text or "").strip()
     if not raw:
         return "—"
@@ -4503,7 +4503,7 @@ def _collect_execution_debug_warnings(
     choices: Sequence[Mapping[str, Any]],
     direction: Mapping[str, Any],
     authority: Mapping[str, Any],
-    best_now: Mapping[str, Any],
+    best_action: Mapping[str, Any],
     turn_plan: Mapping[str, Any],
     active_project: Mapping[str, Any],
     portfolio_audit: Mapping[str, Any],
@@ -4541,8 +4541,8 @@ def _collect_execution_debug_warnings(
             add("PROJ", "NOID", "Authority active but project id missing")
         if not authority.get("exact_action_lock"):
             add("AUTH", "LOCK", "Authority active but exact lock missing")
-        if best_now and not _best_now_matches_authority(best_now, authority):
-            add("AUTH", "BN", "BEST NOW not visibly tied to authority")
+        if best_action and not _best_action_matches_authority(best_action, authority):
+            add("AUTH", "BA", "Best-Action not visibly tied to authority")
     # Authority is optional until phase4g_project_authority is wired.
     # Missing authority is n/a, not a red AUTH! warning.
 
@@ -4551,13 +4551,13 @@ def _collect_execution_debug_warnings(
         if not first and not _mapping(authority.get("first_action")):
             add("PROJ", "NOFIRST", "Project has no first action visible")
 
-    if _has_key(report, "execution_preview_matches_best_now") and not bool(report.get("execution_preview_matches_best_now")):
-        add("PLAN", "PREVIEW", "Execution preview differs from BEST NOW")
+    if _has_key(report, "execution_preview_matches_best_action") and not bool(report.get("execution_preview_matches_best_action")):
+        add("PLAN", "PREVIEW", "Execution preview differs from Best-Action")
     if isinstance(turn_plan, Mapping) and turn_plan:
         if str(turn_plan.get("plan_status", "") or "") == "error":
             add("PLAN", "ERROR", "Turn-plan builder returned error")
-        if _has_key(turn_plan, "first_step_matches_best_now") and not bool(turn_plan.get("first_step_matches_best_now")):
-            add("PLAN", "FIRST", "Plan first step differs from BEST NOW")
+        if _has_key(turn_plan, "first_step_matches_best_action") and not bool(turn_plan.get("first_step_matches_best_action")):
+            add("PLAN", "FIRST", "Plan first step differs from Best-Action")
 
     if isinstance(portfolio_audit, Mapping) and portfolio_audit.get("way_decision_state") == "AMBIGUOUS_WAY_TIE":
         add("SCORE", "TIE", "Ways tied; no local score tie-break")
@@ -4567,17 +4567,17 @@ def _collect_execution_debug_warnings(
     return warnings
 
 
-def _best_now_matches_authority(best_now: Mapping[str, Any], authority: Mapping[str, Any]) -> bool:
-    if not isinstance(best_now, Mapping) or not isinstance(authority, Mapping):
+def _best_action_matches_authority(best_action: Mapping[str, Any], authority: Mapping[str, Any]) -> bool:
+    if not isinstance(best_action, Mapping) or not isinstance(authority, Mapping):
         return False
     pid = str(authority.get("active_project_id") or "")
     target = str(authority.get("active_target_id") or "")
     if not pid and not target:
         return False
 
-    candidates: List[Mapping[str, Any]] = [best_now]
+    candidates: List[Mapping[str, Any]] = [best_action]
     for key in ("phase4g_project_priority_override", "phase4g_board_project_activation", "followup_action", "then_plan_item"):
-        value = best_now.get(key)
+        value = best_action.get(key)
         if isinstance(value, Mapping):
             candidates.append(value)
             nested = value.get("project")
@@ -4594,10 +4594,10 @@ def _best_now_matches_authority(best_now: Mapping[str, Any], authority: Mapping[
     first = _mapping(authority.get("first_action"))
     if first:
         first_action = str(first.get("action", first.get("action_type", "")) or "")
-        best_action = str(best_now.get("action", "") or "")
+        best_action = str(best_action.get("action", "") or "")
         if best_action == first_action:
             return True
-        then_item = best_now.get("then_plan_item")
+        then_item = best_action.get("then_plan_item")
         if isinstance(then_item, Mapping) and str(then_item.get("action", "") or "") == first_action:
             return True
     return False
@@ -4607,7 +4607,7 @@ def _debug_tab_statuses(
     warnings: Sequence[Mapping[str, Any]],
     direction: Mapping[str, Any],
     authority: Mapping[str, Any],
-    best_now: Mapping[str, Any],
+    best_action: Mapping[str, Any],
     turn_plan: Mapping[str, Any],
     active_project: Mapping[str, Any],
     portfolio_audit: Mapping[str, Any],
@@ -4620,7 +4620,7 @@ def _debug_tab_statuses(
     if not isinstance(authority, Mapping) or not authority:
         # n/a until hard authority is wired — not an error badge
         statuses["AUTH"] = "–"
-    if not isinstance(best_now, Mapping) or not best_now:
+    if not isinstance(best_action, Mapping) or not best_action:
         statuses["PLAN"] = "–" if not turn_plan else statuses.get("PLAN", "✓")
     if not isinstance(turn_plan, Mapping) or not turn_plan:
         statuses["PLAN"] = "–"
@@ -4658,11 +4658,11 @@ def _has_key(mapping: Mapping[str, Any], key: str) -> bool:
     return isinstance(mapping, Mapping) and key in mapping
 
 
-def _plan_matches_best_now(report: Mapping[str, Any], turn_plan: Mapping[str, Any]) -> bool:
-    if isinstance(report, Mapping) and "execution_preview_matches_best_now" in report:
-        return bool(report.get("execution_preview_matches_best_now"))
-    if isinstance(turn_plan, Mapping) and "first_step_matches_best_now" in turn_plan:
-        return bool(turn_plan.get("first_step_matches_best_now"))
+def _plan_matches_best_action(report: Mapping[str, Any], turn_plan: Mapping[str, Any]) -> bool:
+    if isinstance(report, Mapping) and "execution_preview_matches_best_action" in report:
+        return bool(report.get("execution_preview_matches_best_action"))
+    if isinstance(turn_plan, Mapping) and "first_step_matches_best_action" in turn_plan:
+        return bool(turn_plan.get("first_step_matches_best_action"))
     return False
 
 
@@ -4911,7 +4911,7 @@ def _project_gain_text(project: Mapping[str, Any]) -> str:
 def _action_item_text(item: Mapping[str, Any]) -> str:
     if not isinstance(item, Mapping) or not item:
         return ""
-    text = str(item.get("best_now_text", "") or item.get("label", "") or "").strip()
+    text = str(item.get("best_action_text", "") or item.get("label", "") or "").strip()
     if text:
         return text.replace("Build settlement", "Build Settle").replace("Build city", "Build City")
     action = str(item.get("action", item.get("action_type", "")) or "")
